@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, AuthContext } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
@@ -86,7 +87,8 @@ const RoleDashboard = () => {
 function App() {
   return (
     <AuthProvider>
-      <Router>
+      <ToastProvider>
+        <Router>
         <div className="flex flex-col min-h-screen">
           <Navbar />
           <main className="flex-grow flex flex-col">
@@ -140,7 +142,8 @@ function App() {
           </main>
         </div>
       </Router>
-    </AuthProvider>
+    </ToastProvider>
+  </AuthProvider>
   );
 }
 

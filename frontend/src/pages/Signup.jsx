@@ -1,7 +1,8 @@
 import React, { useState, useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { signup, login } from '../api/complaints';
+import { signup, login, googleAuth } from '../api/complaints';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 
 export default function Signup() {
   const { loginContext } = useContext(AuthContext);
@@ -30,6 +31,21 @@ export default function Signup() {
     }
   };
 
+  const handleGoogleSuccess = async (credential) => {
+    setError('');
+    setLoading(true);
+    try {
+      // Pass currently selected role directly to Google signup
+      const data = await googleAuth(credential, form.role);
+      loginContext(data.access_token, data.user);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Google sign up failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const roles = [
     { value: 'citizen', label: '👤 Citizen' },
     { value: 'municipal', label: '🏛️ Municipal' },
@@ -44,38 +60,53 @@ export default function Signup() {
 
         {error && <div className="bg-red-100 text-red-600 p-3 rounded-lg mb-4 text-sm">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {/* Role Selector */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Account Type</label>
-            <div className="grid grid-cols-3 gap-2">
-              {roles.map(r => (
-                <button
-                  key={r.value}
-                  type="button"
-                  onClick={() => setForm({ ...form, role: r.value })}
-                  className={`py-2.5 px-1 rounded-xl font-bold text-xs border-2 transition text-center ${
-                    form.role === r.value
-                      ? 'bg-[#3b5998] border-[#3b5998] text-white shadow-sm'
-                      : 'bg-white border-gray-300 text-gray-600 hover:border-[#3b5998]'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
+        {/* Role Selector */}
+        <div className="mb-4">
+          <label className="block text-sm font-semibold text-gray-700 mb-2">Account Type</label>
+          <div className="grid grid-cols-3 gap-2">
+            {roles.map(r => (
+              <button
+                key={r.value}
+                type="button"
+                onClick={() => setForm({ ...form, role: r.value })}
+                className={`py-2.5 px-1 rounded-xl font-bold text-xs border-2 transition text-center ${
+                  form.role === r.value
+                    ? 'bg-[#3b5998] border-[#3b5998] text-white shadow-sm'
+                    : 'bg-white border-gray-300 text-gray-600 hover:border-[#3b5998]'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {/* Role Notice for Municipal / Contractor */}
-          {(form.role === 'municipal' || form.role === 'contractor') && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
-              <p className="font-bold mb-0.5">🔒 Verification Required</p>
-              <p className="text-[11px] text-amber-800 leading-relaxed">
-                {form.role === 'municipal' ? 'Municipal' : 'Contractor'} accounts hold operational authority. An administrator must verify and approve your account before task management is unlocked. You will have full access to public features (Report, Track, Map) upon sign up.
-              </p>
-            </div>
-          )}
+        {/* Role Notice for Municipal / Contractor */}
+        {(form.role === 'municipal' || form.role === 'contractor') && (
+          <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+            <p className="font-bold mb-0.5">🔒 Verification Required</p>
+            <p className="text-[11px] text-amber-800 leading-relaxed">
+              {form.role === 'municipal' ? 'Municipal' : 'Contractor'} accounts hold operational authority. An administrator must verify and approve your account before task management is unlocked. You will have full access to public features (Report, Track, Map) upon sign up.
+            </p>
+          </div>
+        )}
 
+        {/* Continue with Google */}
+        <div className="mb-5">
+          <GoogleAuthButton
+            text="signup_with"
+            onSuccess={handleGoogleSuccess}
+            onError={(msg) => setError(msg)}
+          />
+        </div>
+
+        <div className="flex items-center my-4">
+          <div className="flex-grow border-t border-gray-200"></div>
+          <span className="px-3 text-gray-400 text-xs font-semibold uppercase tracking-wider">Or register with email</span>
+          <div className="flex-grow border-t border-gray-200"></div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Field label="Full Name" name="name" type="text" placeholder="Jane Citizen" value={form.name} onChange={handleChange} required />
           <Field label="Email Address" name="email" type="email" placeholder="jane@example.com" value={form.email} onChange={handleChange} required />
           <Field label="Password" name="password" type="password" placeholder="Minimum 6 characters" value={form.password} onChange={handleChange} required />

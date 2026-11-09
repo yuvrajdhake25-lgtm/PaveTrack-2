@@ -49,6 +49,11 @@ export const signup = async (data) => {
   return response.data;
 };
 
+export const googleAuth = async (credential, role = null) => {
+  const response = await client.post('/auth/google', { credential, role });
+  return response.data;
+};
+
 export const getMe = async () => {
   const response = await client.get('/auth/me');
   return response.data;

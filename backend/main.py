@@ -11,6 +11,8 @@ from auth import hash_password, verify_password, create_access_token, get_curren
 from ai_verification import compute_full_verification, check_photo_authenticity
 from cloudinary_upload import upload_image
 from init_approvals import init_users
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
 
 app = FastAPI(title="PaveTrack API")
 
@@ -119,6 +121,93 @@ def login(user: LoginModel):
         "approval_status": approval_status
     })
     return {"access_token": token, "token_type": "bearer", "user": doc_helper(db_user)}
+
+class GoogleAuthModel(BaseModel):
+    credential: str
+    role: Optional[str] = None
+
+@app.post("/auth/google")
+def google_auth(payload: GoogleAuthModel):
+    client_id = os.getenv("GOOGLE_CLIENT_ID")
+    try:
+        id_info = id_token.verify_oauth2_token(
+            payload.credential,
+            google_requests.Request(),
+            client_id if client_id else None
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Google authentication failed: {str(e)}")
+
+    email = id_info.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="Google account has no associated email address")
+
+    name = id_info.get("name") or email.split("@")[0]
+    picture = id_info.get("picture")
+    google_sub = id_info.get("sub")
+
+    db_user = users_collection.find_one({"email": email})
+
+    # If the user is new to PaveTrack
+    if not db_user:
+        # Prompt user to choose role if not specified
+        if not payload.role:
+            return {
+                "is_new_user": True,
+                "email": email,
+                "name": name,
+                "picture": picture,
+                "message": "User not found. Please choose an account type to complete registration."
+            }
+
+        selected_role = payload.role.lower().strip()
+        if selected_role not in ["citizen", "municipal", "contractor"]:
+            selected_role = "citizen"
+
+        approval_status = "approved" if selected_role == "citizen" else "pending"
+
+        new_user = {
+            "name": name,
+            "email": email,
+            "role": selected_role,
+            "approval_status": approval_status,
+            "auth_provider": "google",
+            "google_id": google_sub,
+            "avatar": picture,
+            "created_at": datetime.utcnow()
+        }
+        res = users_collection.insert_one(new_user)
+        new_user["_id"] = res.inserted_id
+        db_user = new_user
+
+    # Existing user: ensure approval_status is set
+    approval_status = db_user.get("approval_status")
+    if not approval_status:
+        approval_status = "approved" if db_user.get("role") in ["citizen", "admin"] else "pending"
+        users_collection.update_one({"_id": db_user["_id"]}, {"$set": {"approval_status": approval_status}})
+        db_user["approval_status"] = approval_status
+
+    # Update Google metadata if missing
+    update_fields = {}
+    if not db_user.get("google_id") and google_sub:
+        update_fields["google_id"] = google_sub
+    if picture and not db_user.get("avatar"):
+        update_fields["avatar"] = picture
+    if update_fields:
+        users_collection.update_one({"_id": db_user["_id"]}, {"$set": update_fields})
+        db_user.update(update_fields)
+
+    token = create_access_token(data={
+        "sub": str(db_user["_id"]),
+        "role": db_user.get("role"),
+        "approval_status": approval_status
+    })
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": doc_helper(db_user)
+    }
 
 @app.get("/auth/me")
 def get_me(current_user: dict = Depends(get_current_user)):
