@@ -41,7 +41,8 @@ export default function BeforeAfter() {
   const gpsScore = aiData ? aiData.gps_match_score : 0;
   const angleScore = aiData ? aiData.angle_match_score : 0;
   const backgroundScore = aiData ? aiData.background_match_score : 0;
-  const repairScore = aiData ? aiData.road_region_score : 0;
+  const roadScore = aiData ? aiData.road_region_score : 0;
+  const repairScore = aiData ? (aiData.repair_quality_score ?? aiData.road_region_score) : 0;
   const reasoning = aiData ? aiData.reasoning : "AI verification has not been completed for this repair yet.";
 
   const getImageUrl = (path, fallback) => {
@@ -140,6 +141,7 @@ export default function BeforeAfter() {
                   <ScoreBar label="GPS Coordinate Match" score={gpsScore} icon={MapPin} />
                   <ScoreBar label="Camera Angle Consistency" score={angleScore} icon={Camera} />
                   <ScoreBar label="Background/Surroundings Match" score={backgroundScore} icon={ImageIcon} />
+                  <ScoreBar label="Road Region Alignment" score={roadScore} icon={MapPin} />
                   <ScoreBar label="Repair Quality Assessment" score={repairScore} icon={Ruler} />
                   
                   <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200 flex justify-between items-center">

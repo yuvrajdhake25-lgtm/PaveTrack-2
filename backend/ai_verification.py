@@ -10,6 +10,7 @@ load_dotenv()
 
 # Initialize Gemini Client
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 if GEMINI_API_KEY:
     client = genai.Client(api_key=GEMINI_API_KEY)
 else:
@@ -52,7 +53,7 @@ def get_local_path(image_path: str) -> str:
 
 def cleanup_temp_file(image_path: str, original_path: str):
     """Delete the temp file if we downloaded it."""
-    if original_path.startswith("http") and os.path.exists(image_path):
+    if image_path and original_path.startswith("http") and os.path.exists(image_path):
         os.remove(image_path)
 
 def run_gemini_verification(before_image_path: str, after_image_path: str) -> dict:
@@ -63,10 +64,12 @@ def run_gemini_verification(before_image_path: str, after_image_path: str) -> di
             "reasoning": "Mocked response: Images show a matching background and the pothole appears filled."
         }
 
-    local_before = get_local_path(before_image_path)
-    local_after = get_local_path(after_image_path)
+    local_before = None
+    local_after = None
 
     try:
+        local_before = get_local_path(before_image_path)
+        local_after = get_local_path(after_image_path)
         before_file = client.files.upload(file=local_before)
         after_file = client.files.upload(file=local_after)
 
@@ -78,7 +81,7 @@ def run_gemini_verification(before_image_path: str, after_image_path: str) -> di
         )
 
         response = client.models.generate_content(
-            model='gemini-3.6-flash',
+            model=GEMINI_MODEL,
             contents=[before_file, after_file, prompt],
             config=genai.types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -108,8 +111,9 @@ def check_photo_authenticity(image_path: str) -> dict:
     if not client:
         return {"is_real": True, "confidence_score": 99, "reasoning": "Mock: No API key."}
     
-    local_image = get_local_path(image_path)
+    local_image = None
     try:
+        local_image = get_local_path(image_path)
         file = client.files.upload(file=local_image)
         prompt = (
             "Analyze this photograph. Is it a genuine, natural photo taken by a camera in the real world, "
@@ -117,7 +121,7 @@ def check_photo_authenticity(image_path: str) -> dict:
             "or heavily edited)? Return your assessment with a confidence score (0-100) and detailed reasoning."
         )
         response = client.models.generate_content(
-            model='gemini-3.6-flash',
+            model=GEMINI_MODEL,
             contents=[file, prompt],
             config=genai.types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -148,12 +152,14 @@ def compute_full_verification(complaint: dict, repair_submission: dict) -> dict:
         after_img_path = after_img_path[1:]
     
     gemini_result = run_gemini_verification(before_img_path, after_img_path)
+    repair_quality = gemini_result.get("repair_quality_score", gemini_result.get("road_region_score", 0))
 
     overall_score = (
-        (gps_score * 0.30) +
-        (gemini_result["angle_match_score"] * 0.20) +
-        (gemini_result["background_match_score"] * 0.25) +
-        (gemini_result["road_region_score"] * 0.25)
+        (gps_score * 0.25) +
+        (gemini_result["angle_match_score"] * 0.15) +
+        (gemini_result["background_match_score"] * 0.20) +
+        (gemini_result["road_region_score"] * 0.20) +
+        (repair_quality * 0.20)
     )
 
     overall_score = int(overall_score)
@@ -164,6 +170,7 @@ def compute_full_verification(complaint: dict, repair_submission: dict) -> dict:
         "angle_match_score": gemini_result["angle_match_score"],
         "background_match_score": gemini_result["background_match_score"],
         "road_region_score": gemini_result["road_region_score"],
+        "repair_quality_score": repair_quality,
         "overall_score": overall_score,
         "verified": not needs_manual_review,
         "needs_manual_review": needs_manual_review,

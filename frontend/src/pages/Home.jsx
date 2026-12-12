@@ -170,7 +170,7 @@ export default function Home() {
                 bg: "bg-blue-50",
                 title: "Gemini AI Verification",
                 desc: "Multi-metric AI scoring of repair quality using GPS, angle, background, and surface analysis.",
-                link: "/ai-verification",
+                link: "/track",
               },
               {
                 icon: <MapPin size={24} className="text-rose-600" />,
@@ -191,7 +191,7 @@ export default function Home() {
                 bg: "bg-violet-50",
                 title: "Before & After Comparison",
                 desc: "Side-by-side photographic evidence with AI-scored improvement metrics for every repair.",
-                link: "/before-after",
+                link: "/track",
               },
               {
                 icon: <Target size={24} className="text-emerald-600" />,

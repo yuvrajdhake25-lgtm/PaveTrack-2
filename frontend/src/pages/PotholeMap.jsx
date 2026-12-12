@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getComplaints } from '../api/complaints';
+import { Link } from 'react-router-dom';
+import { getComplaintsMap } from '../api/complaints';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { Search, MapPin } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
@@ -45,8 +46,8 @@ export default function PotholeMap() {
   useEffect(() => {
     const fetchComplaints = async () => {
       try {
-        const data = await getComplaints();
-        setComplaints(data);
+        const data = await getComplaintsMap();
+        setComplaints((data || []).filter(c => c.latitude != null && c.longitude != null));
       } catch (err) {
         console.error("Failed to load map data", err);
       } finally {
@@ -119,10 +120,10 @@ export default function PotholeMap() {
                     <Popup className="font-sans">
                       <div className="p-1">
                         <strong className="text-[#3b5998] text-sm block mb-1">{c.complaint_code}</strong>
-                        <span className="text-gray-600 text-xs block mb-2">{c.location}</span>
-                        <a href={`/complaints/${c.complaint_code}`} className="text-blue-500 hover:underline text-xs font-bold">
+                        {c.location && <span className="text-gray-600 text-xs block mb-2">{c.location}</span>}
+                        <Link to={`/complaints/${c.complaint_code}`} className="text-blue-500 hover:underline text-xs font-bold">
                           View Details &rarr;
-                        </a>
+                        </Link>
                       </div>
                     </Popup>
                   </Marker>

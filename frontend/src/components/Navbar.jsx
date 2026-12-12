@@ -95,6 +95,10 @@ export default function Navbar() {
                           <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">
                             ⏳ Pending Approval
                           </span>
+                        ) : user.approval_status === 'rejected' ? (
+                          <span className="text-[10px] font-bold bg-rose-100 text-rose-900 px-2 py-0.5 rounded-md">
+                            ✕ Rejected
+                          </span>
                         ) : (
                           <span className="text-[10px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-md">
                             ✓ Active
@@ -146,7 +150,7 @@ export default function Navbar() {
                         </Link>
                       )}
 
-                      {(!user.role || user.role === 'citizen' || user.approval_status === 'pending') && (
+                      {(!user.role || user.role === 'citizen' || user.approval_status !== 'approved') && (
                         <Link 
                           to="/report" 
                           onClick={() => setDropdownOpen(false)} 
@@ -200,7 +204,7 @@ export default function Navbar() {
             <Link to="/map" onClick={() => setMenuOpen(false)} className="px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-800 hover:bg-slate-100">Geospatial Map</Link>
             <Link to="/about" onClick={() => setMenuOpen(false)} className="px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-800 hover:bg-slate-100">About Platform</Link>
 
-            {(!user || user.role === 'citizen' || user.approval_status === 'pending') && (
+            {(!user || user.role === 'citizen' || user.approval_status !== 'approved') && (
               <Link to="/report" onClick={() => setMenuOpen(false)} className="px-3 py-2.5 mt-2 rounded-xl font-bold text-sm text-white bg-blue-900 text-center shadow-xs">
                 + Report Pothole
               </Link>

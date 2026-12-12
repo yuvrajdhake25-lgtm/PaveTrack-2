@@ -126,20 +126,23 @@ export default function MyAssignments() {
       assigned:         'border-blue-400 text-blue-600',
       work_started:     'border-orange-400 text-orange-600',
       repair_submitted: 'border-teal-400 text-teal-600',
+      manual_review:    'border-red-400 text-red-600',
       ai_verified:      'border-green-400 text-green-600',
       closed:           'border-green-400 text-green-600',
     };
     const dotColor = {
       assigned: 'bg-blue-500', work_started: 'bg-orange-500',
-      repair_submitted: 'bg-teal-500', ai_verified: 'bg-green-500', closed: 'bg-green-500',
+      repair_submitted: 'bg-teal-500', manual_review: 'bg-red-500',
+      ai_verified: 'bg-green-500', closed: 'bg-green-500',
     };
     const label = {
       assigned: 'Assigned', work_started: 'Work Started',
-      repair_submitted: 'Submitted', ai_verified: 'Verified', closed: 'Closed',
+      repair_submitted: 'Submitted', manual_review: 'Manual Review',
+      ai_verified: 'Verified', closed: 'Closed',
     };
-    const s = styles[status] || styles.closed;
-    const d = dotColor[status] || dotColor.closed;
-    const l = label[status] || 'Closed';
+    const s = styles[status] || 'border-gray-300 text-gray-600';
+    const d = dotColor[status] || 'bg-gray-400';
+    const l = label[status] || status;
     
     return (
       <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white border shadow-sm ${s}`}>

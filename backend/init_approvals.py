@@ -4,11 +4,15 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from auth import hash_password
 
-load_dotenv('C:/PaveTrack 2/backend/.env')
-client = MongoClient(os.getenv('MONGO_URI'))
-db = client['pavetrack_db']
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
+MONGO_URI = os.getenv('MONGO_URI')
+client = MongoClient(MONGO_URI) if MONGO_URI else None
+db = client['pavetrack_db'] if client else None
 
 def init_users():
+    if db is None:
+        print('Warning: MONGO_URI not set; skipping init_users()')
+        return
     # 1. Ensure admin@pavetrack.gov
     admin_gov = db.users.find_one({'email': 'admin@pavetrack.gov'})
     if not admin_gov:

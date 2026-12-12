@@ -2,9 +2,9 @@
 
 **An AI-Assisted Civic Repair Accountability Platform**
 
-PaveTrack is an end-to-end lifecycle management platform designed to solve a critical gap in civic infrastructure: **accountability**. 
+PaveTrack is an end-to-end lifecycle management platform designed to solve a critical gap in civic infrastructure: **accountability**.
 
-While many apps allow citizens to report potholes, very few provide a transparent, traceable workflow to prove that the reported issue was *actually repaired*. PaveTrack bridges this gap by connecting citizens, municipalities, and contractors into a single ecosystem, capped off by an innovative AI-assisted verification layer.
+While many apps allow citizens to report potholes, very few provide a transparent, traceable workflow to prove that the reported issue was *actually repaired*. PaveTrack connects citizens, municipalities, road contractors, and system administration into one ecosystem, backed by an AI-assisted forensic verification pipeline.
 
 ---
 
@@ -12,36 +12,47 @@ While many apps allow citizens to report potholes, very few provide a transparen
 The problem isn't only that potholes go unreported. The bigger problem is **knowing whether a reported pothole was actually repaired**. Citizens lack transparency, and municipalities lack the manpower to physically inspect every contractor's claimed repair.
 
 ## 💡 The Solution
-PaveTrack follows the entire repair lifecycle. It replaces disjointed reporting dashboards with a unified accountability system:
-**Report** ➔ **Assign** ➔ **Repair & Submit Evidence** ➔ **Verify (AI)** ➔ **Resolve**
+PaveTrack tracks the complete repair lifecycle in 6 verified stages:
+**Reported** ➔ **Assigned** ➔ **Work Started** ➔ **Repair Submitted** ➔ **AI Verification** *(or Manual Review)* ➔ **Closed**
 
 ## 🚀 Key Innovation: AI-Assisted Verification
-Our strongest differentiator is the **repair-verification workflow**. Contractors cannot simply change a ticket status to "Repaired." They must submit geographic and photographic evidence, which enters an automated verification pipeline.
+Our core differentiator is the **repair-verification workflow**. Contractors cannot simply mark a ticket as "Closed." They must submit geotagged "After" photographic evidence, which enters an automated verification pipeline:
 
 ### AI Verification Methodology
-We utilize **Google Gemini 3.6 Flash** (Multimodal Vision AI) combined with spatial calculations to act as a preliminary inspection layer. The AI evaluates:
-1. **GPS Coordinate Match:** Haversine distance calculation between the initial report and the repair submission.
-2. **Camera Angle Consistency:** Ensuring the contractor's photo matches the perspective of the citizen's report.
-3. **Background/Surroundings Match:** Verifying permanent fixtures (trees, curbs, buildings) to confirm location authenticity.
-4. **Repair Quality Assessment:** Analyzing the road region to determine if the pothole has been adequately filled and paved.
+We use **Google Gemini 2.5 Flash** (via the `google-genai` SDK, configurable via `GEMINI_MODEL`) combined with Haversine GPS calculations as a preliminary inspection layer. `compute_full_verification()` evaluates:
+1. **GPS Coordinate Match (25%):** Haversine distance between the citizen's initial report and the contractor's repair submission (`<= 5m` = 100%, `>= 100m` = 0%).
+2. **Camera Angle Consistency (15%):** Ensuring the contractor's photo matches the perspective of the original report.
+3. **Background & Surroundings Match (20%):** Verifying permanent landmarks (trees, curbs, buildings) to confirm location authenticity.
+4. **Road Region Alignment (20%):** Confirming the exact road surface patch aligns across before/after photos.
+5. **Repair Quality Assessment (20%):** Evaluating whether the pothole has been adequately filled and paved.
 
-If the AI confidence score drops below a threshold, the system automatically flags the ticket for **Manual Review** by the municipality.
+* **Pass / Review Threshold:** If `overall_score >= 75` and `gps_match_score >= 30`, the ticket transitions to `ai_verified`; otherwise it is flagged as `manual_review` for physical municipal inspection.
+* **Fraud Check:** Authenticated users can also run a standalone Gemini authenticity check (`POST /complaints/{code}/check-authenticity`) to detect screen photos, printouts, or manipulated images.
+* **Closing Authority:** Only the reporting citizen (or Admin) can close an `ai_verified` complaint.
 
 ---
 
 ## 🏗️ Architecture & Tech Stack
 
-* **Frontend:** React.js (Vite), TailwindCSS, Lucide Icons, Leaflet (Maps)
+* **Frontend:** React 18 (Vite), Tailwind CSS, Lucide Icons, Leaflet (`react-leaflet` + OpenStreetMap)
 * **Backend:** Python, FastAPI, Uvicorn
-* **Database:** MongoDB Atlas (NoSQL)
-* **Cloud Storage:** Cloudinary (Permanent HTTPS image hosting)
-* **AI Engine:** Google Gemini SDK (`google-genai`)
+* **Database:** MongoDB Atlas (`pymongo[srv]`)
+* **Cloud Storage:** Cloudinary (`pavetrack/before`, `pavetrack/after` HTTPS hosting)
+* **AI Engine:** Google Gemini (`google-genai`, default `gemini-2.5-flash`)
+* **Authentication:** bcrypt + 7-day HS256 JWT + Google OAuth 2.0 (`google-auth` & Google Identity Services)
 
-## 👥 User Roles (The Ecosystem)
+---
 
-* **Citizen:** Reports issues with GPS & photos, tracks status, and reviews final AI verification to close the ticket.
-* **Municipality:** Manages incoming reports, assigns them to contractors, and handles edge-case manual reviews.
-* **Contractor:** Receives assignments, travels to the location, completes the work, and uploads "After" photographic evidence.
+## 👥 User Roles & Approval Governance
+
+PaveTrack enforces a 4-role hierarchy with strict backend and frontend guards:
+
+* **👤 Citizen:** Auto-approved on signup. Reports potholes with photo & map pin, tracks status timelines, inspects AI verification reports, and closes `ai_verified` complaints.
+* **🏛️ Municipal Authority:** Enters `pending` status on signup until approved by Admin. Once approved, triages complaints, assigns contractors, reviews flagged repairs, and approves/rejects pending Contractor registrations.
+* **🛠️ Road Contractor:** Enters `pending` status on signup until approved by Admin or an approved Municipal Authority. Once approved, updates work status and uploads after-repair photo evidence.
+* **🛡️ Admin:** Single root system administrator (`admin@pavetrack.gov`, bootstrapped on startup via `init_approvals.py`; admin accounts cannot be created through signup). Manages all pending Municipal/Contractor approvals and the full user registry.
+
+Pending or rejected Municipal/Contractor accounts are redirected to a dedicated status portal and restricted from operational dashboards while retaining access to public features (Home, Report, Track, Live Map, About).
 
 ---
 
@@ -58,48 +69,53 @@ cd "PaveTrack 2"
 cd backend
 pip install -r requirements.txt
 ```
-Create a `.env` file in the `/backend` directory:
+Create a `.env` file in `/backend` (see [`backend/.env.example`](backend/.env.example)):
 ```env
-PORT=5000
-JWT_SECRET=your_secret_key
-MONGO_URI=your_mongodb_cluster_url
+MONGO_URI=your_mongodb_atlas_connection_string
+JWT_SECRET=your_jwt_secret
 GEMINI_API_KEY=your_google_gemini_key
+GEMINI_MODEL=gemini-2.5-flash
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_key
 CLOUDINARY_API_SECRET=your_cloudinary_secret
+GOOGLE_CLIENT_ID=your_google_oauth_client_id
 ```
-Run the server:
+Run the backend server on port `8000`:
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8000
 ```
 
-### 3. Frontend Setup (React/Vite)
+### 3. Frontend Setup (React / Vite)
 ```bash
 cd frontend
 npm install
 ```
-Create a `.env.local` file in the `/frontend` directory:
+Create a `.env.local` file in `/frontend`:
 ```env
 VITE_API_URL=http://localhost:8000
+VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
 ```
-Run the client:
+Run the frontend client:
 ```bash
 npm run dev
 ```
 
+*(On Windows, you can also launch both servers at once by running [`start-all.bat`](start-all.bat).)*
+
 ---
 
 ## 🧪 Demo Credentials
-To experience the full lifecycle, you can create a new account or use these generic test accounts (ensure roles are set in your DB):
-* **Citizen:** `citizen@test.com` / `password123`
-* **Municipality:** `admin@test.com` / `password123`
-* **Contractor:** `contractor@test.com` / `password123`
+You can register a new account (via email or Google OAuth) or sign in with the pre-configured accounts shown on the Login page:
+* **🛡️ Admin:** `admin@pavetrack.gov` / `admin123`
+* **🏛️ Municipal (Approved):** `muncipal12@gmail.com` / `password`
+* **🛠️ Contractor (Approved):** `contractor12@gmail.com` / `password`
+* **👤 Citizen:** `jane@example.com` / `password`
 
 ---
 
 ## ⚠️ Limitations & Future Scope
-* **AI Limitations:** Image-based AI is *not* equivalent to ground-truth physical inspection. It is an "assistive" layer designed to filter out obvious fraud and reduce municipal workload.
-* **Future Enhancements:** A production system would add stronger anti-spoofing controls, including signed EXIF timestamps, strict geofencing enforcement (preventing uploads if the device is not physically at the GPS coordinates), and device metadata validation.
+* **AI Limitations:** Image-based AI is *not* equivalent to ground-truth physical inspection. It is an assistive audit layer designed to flag likely fraud and reduce municipal inspection workload.
+* **Future Enhancements:** Stronger anti-spoofing controls, including cryptographic EXIF verification, strict mobile geofencing enforcement at upload time, and automated contractor SLA alerts.
 
 ---
 *Built as a technical case study for civic infrastructure accountability.*

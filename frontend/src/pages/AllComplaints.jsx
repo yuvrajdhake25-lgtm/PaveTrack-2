@@ -78,18 +78,19 @@ export default function AllComplaints() {
       assigned:         'border border-blue-400 text-blue-600 bg-white',
       work_started:     'border border-orange-400 text-orange-600 bg-white',
       repair_submitted: 'border border-teal-400 text-teal-600 bg-white',
+      manual_review:    'border border-red-500 text-red-700 bg-red-50',
       ai_verified:      'border border-purple-400 text-purple-600 bg-white',
       closed:           'bg-green-500 text-white border border-green-500',
     };
     const dotColor = {
       reported: 'bg-red-500', verified: 'bg-yellow-500', assigned: 'bg-blue-500',
       work_started: 'bg-orange-500', repair_submitted: 'bg-teal-500',
-      ai_verified: 'bg-purple-500', closed: 'bg-white',
+      manual_review: 'bg-red-600', ai_verified: 'bg-purple-500', closed: 'bg-white',
     };
     const label = {
       reported: 'Reported', verified: 'Verified', assigned: 'Assigned',
       work_started: 'Work Started', repair_submitted: 'Repair Submitted',
-      ai_verified: 'AI Verified', closed: 'Closed',
+      manual_review: 'Manual Review', ai_verified: 'AI Verified', closed: 'Closed',
     };
     return (
       <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${styles[status] || 'bg-gray-100 text-gray-600'}`}>

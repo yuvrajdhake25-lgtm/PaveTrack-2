@@ -58,7 +58,6 @@ class SignupModel(BaseModel):
     phone: Optional[str] = None
     role: str = "citizen"
     area: Optional[str] = None
-    admin_code: Optional[str] = None
 
 class LoginModel(BaseModel):
     email: str
@@ -69,17 +68,15 @@ def signup(user: SignupModel):
     if users_collection.find_one({"email": user.email}):
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    if user.role == "admin":
+        raise HTTPException(status_code=403, detail="Admin accounts cannot be created via signup")
+
     user_dict = user.dict()
     user_dict["password_hash"] = hash_password(user.password)
     del user_dict["password"]
-    admin_code = user_dict.pop("admin_code", None)
 
     # Process role & approval requirements
-    if user.role == "admin":
-        if admin_code != "PAVETRACK_ADMIN_2026":
-            raise HTTPException(status_code=403, detail="Invalid Admin Security Passcode")
-        user_dict["approval_status"] = "approved"
-    elif user.role in ["municipal", "contractor"]:
+    if user.role in ["municipal", "contractor"]:
         user_dict["approval_status"] = "pending"
     else:
         user_dict["role"] = "citizen"
@@ -222,6 +219,7 @@ def get_pending_approvals(current_user: dict = Depends(get_current_user)):
     role = current_user.get("role")
     if role not in ["admin", "municipal"]:
         raise HTTPException(status_code=403, detail="Access denied. Must be Admin or Municipal.")
+    check_user_approved(current_user)
     
     status_filter = {"$in": ["pending", None]}
     if role == "municipal":
@@ -244,6 +242,7 @@ def approve_user_account(user_id: str, current_user: dict = Depends(get_current_
     operator_role = current_user.get("role")
     if operator_role not in ["admin", "municipal"]:
         raise HTTPException(status_code=403, detail="Access denied")
+    check_user_approved(current_user)
     
     target_user = users_collection.find_one({"_id": ObjectId(user_id)})
     if not target_user:
@@ -270,6 +269,7 @@ def reject_user_account(user_id: str, current_user: dict = Depends(get_current_u
     operator_role = current_user.get("role")
     if operator_role not in ["admin", "municipal"]:
         raise HTTPException(status_code=403, detail="Access denied")
+    check_user_approved(current_user)
     
     target_user = users_collection.find_one({"_id": ObjectId(user_id)})
     if not target_user:
@@ -343,7 +343,7 @@ def get_complaints(current_user: dict = Depends(get_current_user)):
 def get_complaints_map():
     complaints = list(complaints_collection.find(
         {},
-        {"latitude": 1, "longitude": 1, "status": 1, "severity": 1, "complaint_code": 1}
+        {"latitude": 1, "longitude": 1, "location": 1, "status": 1, "severity": 1, "complaint_code": 1}
     ))
     return [doc_helper(c) for c in complaints]
 
@@ -360,11 +360,14 @@ def check_user_approved(current_user: dict):
     if not db_user:
         raise HTTPException(status_code=401, detail="User not found")
     role = db_user.get("role")
-    if role in ["municipal", "contractor"] and db_user.get("approval_status") != "approved":
-        raise HTTPException(
-            status_code=403, 
-            detail=f"Your {role} account is pending administrative approval. Access restricted."
+    approval_status = db_user.get("approval_status")
+    if role in ["municipal", "contractor"] and approval_status != "approved":
+        detail = (
+            f"Your {role} account request was rejected. Operational access is denied."
+            if approval_status == "rejected"
+            else f"Your {role} account is pending administrative approval. Access restricted."
         )
+        raise HTTPException(status_code=403, detail=detail)
     return db_user
 
 @app.post("/complaints/{code}/repair-submission")
@@ -432,7 +435,7 @@ def submit_repair(
     return {"message": "Repair submitted. AI verification running in background.", "status": "repair_submitted"}
 
 @app.post("/complaints/{code}/check-authenticity")
-def verify_authenticity(code: str):
+def verify_authenticity(code: str, current_user: dict = Depends(get_current_user)):
     complaint = complaints_collection.find_one({"complaint_code": code})
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")

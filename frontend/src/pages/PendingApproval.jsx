@@ -30,6 +30,7 @@ export default function PendingApproval() {
   };
 
   const roleTitle = user?.role === 'municipal' ? 'Municipal Authority' : 'Road Contractor';
+  const isRejected = user?.approval_status === 'rejected';
 
   return (
     <div className="bg-gray-50 min-h-screen py-12 px-4 font-sans flex items-center justify-center">
@@ -39,29 +40,42 @@ export default function PendingApproval() {
         <div className="bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
           
           {/* Header Banner */}
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 p-8 text-white text-center relative overflow-hidden">
+          <div className={`p-8 text-white text-center relative overflow-hidden ${
+            isRejected
+              ? 'bg-gradient-to-r from-rose-600 via-red-600 to-rose-700'
+              : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600'
+          }`}>
             <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mx-auto mb-4 border border-white/30 shadow-inner">
-              <Clock size={40} className="text-white animate-pulse" />
+              {isRejected ? <ShieldAlert size={40} className="text-white" /> : <Clock size={40} className="text-white animate-pulse" />}
             </div>
             <span className="inline-block px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-xs font-bold tracking-wider uppercase mb-2">
-              Verification in Progress
+              {isRejected ? 'Access Restricted' : 'Verification in Progress'}
             </span>
-            <h1 className="text-3xl font-black">Account Approval Pending</h1>
+            <h1 className="text-3xl font-black">{isRejected ? 'Account Request Rejected' : 'Account Approval Pending'}</h1>
             <p className="text-white/90 text-sm mt-1 max-w-md mx-auto">
-              Welcome, <span className="font-bold underline">{user?.name || 'Officer'}</span>. Your {roleTitle} account registration was received.
+              Welcome, <span className="font-bold underline">{user?.name || 'Officer'}</span>.{' '}
+              {isRejected
+                ? `Your ${roleTitle} access request was not approved by administration.`
+                : `Your ${roleTitle} account registration was received.`}
             </p>
           </div>
 
           {/* Body */}
           <div className="p-8">
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-8 flex gap-4 items-start">
-              <ShieldAlert className="text-amber-600 shrink-0 mt-0.5" size={24} />
-              <div className="text-sm text-amber-900 leading-relaxed">
-                <p className="font-bold mb-1">Why does this account require approval?</p>
-                <p className="text-xs text-amber-800">
-                  {user?.role === 'municipal' 
-                    ? 'Municipal accounts hold administrative powers to oversee city-wide complaints and assign contractors. For civic accountability, an Administrator must verify your municipal credentials before granting dashboard access.'
-                    : 'Contractor accounts hold operational powers to claim and submit road repair evidence. An Administrator or Municipal Officer must verify your contracting credentials before assigning active road projects.'}
+            <div className={`border rounded-2xl p-5 mb-8 flex gap-4 items-start ${
+              isRejected ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'
+            }`}>
+              <ShieldAlert className={`${isRejected ? 'text-rose-600' : 'text-amber-600'} shrink-0 mt-0.5`} size={24} />
+              <div className={`text-sm leading-relaxed ${isRejected ? 'text-rose-900' : 'text-amber-900'}`}>
+                <p className="font-bold mb-1">
+                  {isRejected ? 'Operational Dashboard Disabled' : 'Why does this account require approval?'}
+                </p>
+                <p className={`text-xs ${isRejected ? 'text-rose-800' : 'text-amber-800'}`}>
+                  {isRejected
+                    ? 'An administrator has declined operational privileges for this account. You may still use public civic features (reporting potholes, tracking complaints, and viewing the map) below.'
+                    : user?.role === 'municipal' 
+                      ? 'Municipal accounts hold administrative powers to oversee city-wide complaints and assign contractors. For civic accountability, an Administrator must verify your municipal credentials before granting dashboard access.'
+                      : 'Contractor accounts hold operational powers to claim and submit road repair evidence. An Administrator or Municipal Officer must verify your contracting credentials before assigning active road projects.'}
                 </p>
               </div>
             </div>
@@ -71,8 +85,10 @@ export default function PendingApproval() {
               <div>
                 <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Live Verification Status</p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
-                  <span className="font-extrabold text-gray-800 text-sm">Awaiting Review</span>
+                  <span className={`w-2.5 h-2.5 rounded-full ${isRejected ? 'bg-rose-500' : 'bg-amber-500 animate-ping'}`}></span>
+                  <span className="font-extrabold text-gray-800 text-sm">
+                    {isRejected ? 'Rejected' : 'Awaiting Review'}
+                  </span>
                 </div>
               </div>
               <button

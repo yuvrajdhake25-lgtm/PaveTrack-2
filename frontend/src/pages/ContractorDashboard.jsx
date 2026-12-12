@@ -31,7 +31,7 @@ export default function ContractorDashboard() {
       const data = await getComplaints();
       // Filter only complaints assigned to or relevant to contractor
       const assigned = data.filter(c =>
-        ['assigned', 'work_started', 'repair_submitted', 'ai_verified', 'closed'].includes(c.status)
+        ['assigned', 'work_started', 'repair_submitted', 'manual_review', 'ai_verified', 'closed'].includes(c.status)
       );
       setComplaints(assigned.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
     } catch (err) {
@@ -96,12 +96,14 @@ export default function ContractorDashboard() {
       assigned: 'bg-yellow-100 text-yellow-700',
       work_started: 'bg-orange-100 text-orange-700',
       repair_submitted: 'bg-teal-100 text-teal-700',
+      manual_review: 'bg-red-100 text-red-700',
       ai_verified: 'bg-green-100 text-green-700',
       closed: 'bg-green-200 text-green-800',
     };
     const label = {
       assigned: 'Assigned', work_started: 'Work Started',
-      repair_submitted: 'Repair Submitted', ai_verified: 'AI Verified', closed: 'Closed'
+      repair_submitted: 'Repair Submitted', manual_review: 'Manual Review',
+      ai_verified: 'AI Verified', closed: 'Closed'
     };
     return (
       <span className={`px-3 py-1 rounded-full text-xs font-bold ${map[status] || 'bg-gray-100 text-gray-600'}`}>
@@ -184,14 +186,14 @@ export default function ContractorDashboard() {
                         </button>
                       )}
 
-                      {/* Submit Repair */}
-                      {c.status === 'work_started' && (
+                      {/* Submit / Re-submit Repair */}
+                      {(c.status === 'work_started' || c.status === 'manual_review') && (
                         <button
                           onClick={() => setRepairModal({ code: c.complaint_code, latitude: c.latitude, longitude: c.longitude })}
                           className="text-xs font-bold bg-[#3b5998] hover:bg-[#2d4373] text-white px-3 py-1.5 rounded-full transition flex items-center gap-1"
                         >
                           <Upload size={12} />
-                          Submit Repair
+                          {c.status === 'manual_review' ? 'Resubmit Repair' : 'Submit Repair'}
                         </button>
                       )}
 

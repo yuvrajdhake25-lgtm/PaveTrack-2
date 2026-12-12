@@ -42,7 +42,7 @@ const MunicipalRoute = ({ children }) => {
   const { user } = React.useContext(AuthContext);
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'municipal' && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
-  if (user.role === 'municipal' && user.approval_status === 'pending') {
+  if (user.role === 'municipal' && user.approval_status !== 'approved') {
     return <Navigate to="/dashboard" replace />;
   }
   return children;
@@ -52,7 +52,7 @@ const ContractorRoute = ({ children }) => {
   const { user } = React.useContext(AuthContext);
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'contractor' && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
-  if (user.role === 'contractor' && user.approval_status === 'pending') {
+  if (user.role === 'contractor' && user.approval_status !== 'approved') {
     return <Navigate to="/dashboard" replace />;
   }
   return children;
@@ -68,14 +68,14 @@ const RoleDashboard = () => {
   }
 
   if (user.role === 'municipal') {
-    if (user.approval_status === 'pending') {
+    if (user.approval_status !== 'approved') {
       return <PendingApproval />;
     }
     return <MunicipalDashboard />;
   }
 
   if (user.role === 'contractor') {
-    if (user.approval_status === 'pending') {
+    if (user.approval_status !== 'approved') {
       return <PendingApproval />;
     }
     return <ContractorDashboard />;
@@ -102,6 +102,8 @@ function App() {
               <Route path="/complaints/:code" element={<PotholeDetails />} />
               <Route path="/complaints/:code/verification" element={<AIVerification />} />
               <Route path="/complaints/:code/comparison" element={<BeforeAfter />} />
+              <Route path="/ai-verification" element={<Navigate to="/track" replace />} />
+              <Route path="/before-after" element={<Navigate to="/track" replace />} />
               <Route path="/map" element={<PotholeMap />} />
               
               {/* Report Pothole (available to logged-in users including pending accounts) */}
@@ -138,6 +140,8 @@ function App() {
                   <MyAssignments />
                 </ContractorRoute>
               } />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
         </div>

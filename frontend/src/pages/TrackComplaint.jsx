@@ -5,7 +5,6 @@ import { getComplaint } from '../api/complaints';
 
 const STAGES = [
   'Reported',
-  'Verified',
   'Assigned',
   'Work Started',
   'Repair Submitted',
@@ -15,12 +14,24 @@ const STAGES = [
 
 const STATUS_MAP = {
   'reported': 0,
-  'verified': 1,
-  'assigned': 2,
-  'work_started': 3,
-  'repair_submitted': 4,
-  'ai_verified': 5,
-  'closed': 6
+  'verified': 0,
+  'assigned': 1,
+  'work_started': 2,
+  'repair_submitted': 3,
+  'manual_review': 4,
+  'ai_verified': 4,
+  'closed': 5
+};
+
+const STATUS_LABELS = {
+  reported: 'Reported',
+  verified: 'Reported',
+  assigned: 'Assigned',
+  work_started: 'Work Started',
+  repair_submitted: 'Repair Submitted',
+  manual_review: 'Manual Review',
+  ai_verified: 'AI Verified',
+  closed: 'Closed'
 };
 
 export default function TrackComplaint() {
@@ -103,8 +114,10 @@ export default function TrackComplaint() {
                       <h3 className="text-[#3b5998] font-bold text-lg">Complaint ID</h3>
                       <h2 className="text-[#3b5998] font-extrabold text-3xl tracking-wide">{complaint.complaint_code}</h2>
                     </div>
-                    <div className="bg-[#2ecc71] text-white px-4 py-1.5 rounded-full font-bold text-sm">
-                      {complaint.status === 'closed' ? 'Closed' : 'In Progress'}
+                    <div className={`text-white px-4 py-1.5 rounded-full font-bold text-sm ${
+                      complaint.status === 'manual_review' ? 'bg-red-500' : 'bg-[#2ecc71]'
+                    }`}>
+                      {STATUS_LABELS[complaint.status] || 'In Progress'}
                     </div>
                   </div>
                   
@@ -147,21 +160,27 @@ export default function TrackComplaint() {
                 {/* Foreground green line (height based on progress) */}
                 <div 
                   className="absolute left-[29px] top-6 w-1.5 bg-green-600 rounded-full z-0 transition-all duration-500"
-                  style={{ height: `${(Math.min(currentStageIndex, 5) / 6) * 100}%` }}
+                  style={{ height: `${(Math.min(currentStageIndex, STAGES.length - 1) / (STAGES.length - 1)) * 100}%` }}
                 ></div>
 
                 {/* Timeline Nodes */}
                 <div className="flex flex-col gap-6 relative z-10">
                   {STAGES.map((stage, idx) => {
-                    const isCompleted = idx <= currentStageIndex;
-                    const isCurrent = idx === currentStageIndex + 1;
+                    const isFlaggedStage = idx === 4 && complaint.status === 'manual_review';
+                    const isCompleted = idx <= currentStageIndex && !isFlaggedStage;
+                    const isCurrent = idx === currentStageIndex + 1 && complaint.status !== 'manual_review';
+                    const displayLabel = isFlaggedStage ? 'Manual Review Required' : stage;
                     
                     return (
                       <div key={stage} className="flex items-center gap-6">
                         
                         {/* Status Icon */}
                         <div className="w-9 h-9 rounded-full flex items-center justify-center bg-white">
-                          {isCompleted ? (
+                          {isFlaggedStage ? (
+                            <div className="w-8 h-8 rounded-full border-[3px] border-red-500 flex items-center justify-center bg-red-50 shadow-md">
+                              <div className="w-2.5 h-2.5 rounded-full bg-red-500"></div>
+                            </div>
+                          ) : isCompleted ? (
                             <div className="w-8 h-8 rounded-full bg-green-600 flex items-center justify-center shadow-md">
                               <Check size={20} className="text-white" strokeWidth={4} />
                             </div>
@@ -176,13 +195,15 @@ export default function TrackComplaint() {
 
                         {/* Text details */}
                         <div className="flex flex-col">
-                          <span className={`font-bold ${isCompleted || isCurrent ? 'text-[#3b5998]' : 'text-gray-500'}`}>
-                            {stage}
+                          <span className={`font-bold ${
+                            isFlaggedStage ? 'text-red-600' : isCompleted || isCurrent ? 'text-[#3b5998]' : 'text-gray-500'
+                          }`}>
+                            {displayLabel}
                           </span>
-                          {/* Only show dates for reported or completed tasks (simulated with created_at/updated_at for realism) */}
+                          {/* Only show dates for reported or completed tasks */}
                           <span className="text-sm text-[#3b5998]/80 font-medium">
                             {idx === 0 && formatDate(complaint.created_at)}
-                            {idx > 0 && isCompleted && formatDate(complaint.updated_at)}
+                            {idx > 0 && (isCompleted || isFlaggedStage) && formatDate(complaint.updated_at)}
                           </span>
                         </div>
                       </div>
